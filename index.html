@@ -1,6 +1,337 @@
-git init
-git add index.html
-git commit -m "initial commit"
-git branch -M main
-git remote add origin https://github.com/你的帳號/jp-pay-status.git
-git push -u origin main
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日本代付訂單與狀態查詢系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #F7F5F0;
+      color: #3A3A38;
+    }
+    .sage-bg { background-color: #6B8E78; }
+    .sage-bg-hover:hover { background-color: #5A7A66; }
+    .sage-text { color: #52735E; }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #EAE6DD;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-[#EAE6DD] sticky top-0 z-10">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-full sage-bg text-white flex items-center justify-center font-bold text-sm">JP</span>
+        <h1 class="text-lg font-bold tracking-wide text-[#2F2F2D]">日本代付進度查詢</h1>
+      </div>
+      <div class="flex bg-[#F1EFEA] p-1 rounded-xl text-sm font-medium">
+        <button id="tabCustomer" onclick="switchTab('customer')" class="px-4 py-1.5 rounded-lg transition bg-white text-[#2F2F2D] shadow-sm">
+          客人查詢
+        </button>
+        <button id="tabAdmin" onclick="switchTab('admin')" class="px-4 py-1.5 rounded-lg transition text-[#7A7770] hover:text-[#2F2F2D]">
+          管理後台
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl w-full mx-auto px-4 py-8 flex-1">
+
+    <!-- 客人查詢頁面 -->
+    <section id="customerView" class="space-y-6">
+      <div class="card p-6 sm:p-8 text-center">
+        <h2 class="text-xl font-bold mb-2">查詢我的代付進度</h2>
+        <p class="text-sm text-[#7A7770] mb-6">輸入「訂單編號」、「暱稱」或「帳號後四碼」即可即時查詢</p>
+        <div class="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="例如：JP20261226001 或 小明 或 1234"
+            class="flex-1 px-4 py-3 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
+            onkeydown="if(event.key==='Enter') searchOrders()"
+          />
+          <button
+            onclick="searchOrders()"
+            class="px-6 py-3 rounded-xl sage-bg sage-bg-hover text-white font-medium transition shadow-sm"
+          >
+            查詢訂單
+          </button>
+        </div>
+      </div>
+
+      <!-- 查詢結果區 -->
+      <div id="searchResults" class="space-y-4"></div>
+    </section>
+
+    <!-- 管理後台頁面 -->
+    <section id="adminView" class="hidden space-y-6">
+      <!-- 新增訂單表單 -->
+      <div class="card p-6">
+        <h2 class="text-lg font-bold mb-4">新增代付訂單</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs text-[#7A7770] mb-1">客人暱稱</label>
+            <input id="inName" type="text" placeholder="例：冬冬" class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#7A7770] mb-1">帳號/手機末四碼</label>
+            <input id="inLast4" type="text" maxlength="4" placeholder="例：5678" class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#7A7770] mb-1">金額 (台幣/日幣皆可填)</label>
+            <input id="inAmount" type="text" placeholder="例：¥3,500 / NT$750" class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#7A7770] mb-1">目前狀態</label>
+            <select id="inStatus" class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]">
+              <option value="待確認匯款">待確認匯款</option>
+              <option value="已收款待代付">已收款待代付</option>
+              <option value="日本已代付完成">日本已代付完成</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-col sm:flex-row gap-3">
+          <input id="inNote" type="text" placeholder="備註（例：Weverse 周邊代付、匯款已核對）" class="flex-1 px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          <button onclick="addOrder()" class="px-6 py-2 rounded-lg sage-bg sage-bg-hover text-white font-medium transition">
+            ＋ 新增訂單
+          </button>
+        </div>
+      </div>
+
+      <!-- 訂單列表 -->
+      <div class="card p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <h2 class="text-lg font-bold">所有訂單管理</h2>
+          <p class="text-xs text-[#7A7770]">※ 目前資料暫存於瀏覽器本機，之後串接 Firebase 即可跨裝置即時同步</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#EAE6DD] text-[#7A7770]">
+                <th class="py-2 pr-3">單號</th>
+                <th class="py-2 px-3">暱稱 (末四碼)</th>
+                <th class="py-2 px-3">金額</th>
+                <th class="py-2 px-3">狀態</th>
+                <th class="py-2 px-3">備註</th>
+                <th class="py-2 pl-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminTableBody" class="divide-y divide-[#F1EFEA]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="text-center py-6 text-xs text-[#9C988F]">
+    日本代付訂單與狀態查詢系統
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'jp_pay_orders_v1';
+
+    // 預設範例資料
+    const defaultOrders = [
+      {
+        id: 'JP20261226001',
+        name: '範例客人',
+        last4: '1234',
+        amount: '¥5,500 / NT$1,180',
+        status: '已收款待代付',
+        note: '日本超商代碼代付，預計今晚完成',
+        updatedAt: '2026-12-26 00:30'
+      }
+    ];
+
+    function getOrders() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultOrders));
+        return defaultOrders;
+      }
+      return JSON.parse(raw);
+    }
+
+    function saveOrders(orders) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+    }
+
+    function switchTab(tab) {
+      const isCustomer = tab === 'customer';
+      document.getElementById('customerView').classList.toggle('hidden', !isCustomer);
+      document.getElementById('adminView').classList.toggle('hidden', isCustomer);
+
+      const btnC = document.getElementById('tabCustomer');
+      const btnA = document.getElementById('tabAdmin');
+      if (isCustomer) {
+        btnC.className = 'px-4 py-1.5 rounded-lg transition bg-white text-[#2F2F2D] shadow-sm';
+        btnA.className = 'px-4 py-1.5 rounded-lg transition text-[#7A7770] hover:text-[#2F2F2D]';
+      } else {
+        btnA.className = 'px-4 py-1.5 rounded-lg transition bg-white text-[#2F2F2D] shadow-sm';
+        btnC.className = 'px-4 py-1.5 rounded-lg transition text-[#7A7770] hover:text-[#2F2F2D]';
+        renderAdminTable();
+      }
+    }
+
+    function generateOrderId() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const dateStr = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+      const rand = String(Math.floor(Math.random() * 900) + 100);
+      return `JP${dateStr}${rand}`;
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function addOrder() {
+      const name = document.getElementById('inName').value.trim();
+      const last4 = document.getElementById('inLast4').value.trim();
+      const amount = document.getElementById('inAmount').value.trim();
+      const status = document.getElementById('inStatus').value;
+      const note = document.getElementById('inNote').value.trim();
+
+      if (!name || !amount) {
+        alert('請至少填寫「客人暱稱」和「金額」喔！');
+        return;
+      }
+
+      const orders = getOrders();
+      const newOrder = {
+        id: generateOrderId(),
+        name,
+        last4,
+        amount,
+        status,
+        note,
+        updatedAt: formatNow()
+      };
+      orders.unshift(newOrder);
+      saveOrders(orders);
+
+      document.getElementById('inName').value = '';
+      document.getElementById('inLast4').value = '';
+      document.getElementById('inAmount').value = '';
+      document.getElementById('inNote').value = '';
+      renderAdminTable();
+    }
+
+    function updateStatus(id, newStatus) {
+      const orders = getOrders();
+      const target = orders.find(o => o.id === id);
+      if (target) {
+        target.status = newStatus;
+        target.updatedAt = formatNow();
+        saveOrders(orders);
+      }
+    }
+
+    function deleteOrder(id) {
+      if (!confirm('確定要刪除這筆訂單嗎？')) return;
+      const orders = getOrders().filter(o => o.id !== id);
+      saveOrders(orders);
+      renderAdminTable();
+    }
+
+    function renderAdminTable() {
+      const orders = getOrders();
+      const tbody = document.getElementById('adminTableBody');
+      if (orders.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">目前還沒有訂單</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = orders.map(o => `
+        <tr class="hover:bg-[#FAF9F6]">
+          <td class="py-3 pr-3 font-mono text-xs font-medium">${o.id}</td>
+          <td class="py-3 px-3">${o.name} ${o.last4 ? `<span class="text-[#7A7770] text-xs">(${o.last4})</span>` : ''}</td>
+          <td class="py-3 px-3">${o.amount}</td>
+          <td class="py-3 px-3">
+            <select onchange="updateStatus('${o.id}', this.value)" class="px-2 py-1 rounded-lg border border-[#DDD8CE] bg-white text-xs">
+              <option value="待確認匯款" ${o.status==='待確認匯款'?'selected':''}>待確認匯款</option>
+              <option value="已收款待代付" ${o.status==='已收款待代付'?'selected':''}>已收款待代付</option>
+              <option value="日本已代付完成" ${o.status==='日本已代付完成'?'selected':''}>日本已代付完成</option>
+            </select>
+          </td>
+          <td class="py-3 px-3 text-xs text-[#6B675F]">${o.note || '-'}</td>
+          <td class="py-3 pl-3 text-right">
+            <button onclick="deleteOrder('${o.id}')" class="text-xs text-red-500 hover:underline">刪除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function getStepIndex(status) {
+      if (status === '待確認匯款') return 0;
+      if (status === '已收款待代付') return 1;
+      return 2;
+    }
+
+    function searchOrders() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const container = document.getElementById('searchResults');
+      if (!q) {
+        container.innerHTML = `<div class="text-center text-sm text-[#7A7770] py-4">請輸入關鍵字進行查詢（例如可先輸入「範例」測試）</div>`;
+        return;
+      }
+
+      const matches = getOrders().filter(o =>
+        o.id.toLowerCase().includes(q) ||
+        o.name.toLowerCase().includes(q) ||
+        (o.last4 && o.last4.toLowerCase().includes(q))
+      );
+
+      if (matches.length === 0) {
+        container.innerHTML = `<div class="card p-6 text-center text-sm text-[#7A7770]">找不到符合「${q}」的訂單，請確認單號或末四碼是否正確。</div>`;
+        return;
+      }
+
+      const steps = ['待確認匯款', '已收款待代付', '日本已代付完成'];
+
+      container.innerHTML = matches.map(o => {
+        const activeIdx = getStepIndex(o.status);
+        const barHtml = steps.map((label, idx) => {
+          const done = idx <= activeIdx;
+          return `
+            <div class="flex-1 flex flex-col items-center">
+              <div class="w-full h-2 rounded-full ${done ? 'sage-bg' : 'bg-[#EAE6DD]'}"></div>
+              <span class="mt-2 text-xs font-medium ${done ? 'sage-text' : 'text-[#A09C94]'}">${label}</span>
+            </div>
+          `;
+        }).join('<div class="w-2"></div>');
+
+        return `
+          <div class="card p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1EFEA] pb-3">
+              <div>
+                <span class="font-mono text-xs text-[#7A7770]">訂單編號</span>
+                <div class="font-mono font-bold text-[#2F2F2D]">${o.id}</div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-medium bg-[#EDF2EE] sage-text">${o.status}</span>
+            </div>
+            <div class="flex items-start gap-1 py-2">${barHtml}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-[#FAF9F6] p-4 rounded-xl">
+              <div><span class="text-[#7A7770]">客人：</span>${o.name} ${o.last4 ? `(${o.last4})` : ''}</div>
+              <div><span class="text-[#7A7770]">金額：</span>${o.amount}</div>
+              <div class="sm:col-span-2"><span class="text-[#7A7770]">備註：</span>${o.note || '無'}</div>
+              <div class="sm:col-span-2 text-xs text-[#9C988F]">最後更新：${o.updatedAt}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
