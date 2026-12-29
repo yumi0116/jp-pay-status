@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>冬冬日本代付｜填單與進度查詢</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Supabase 官方 SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body {
@@ -55,7 +57,9 @@
         <h2 class="text-2xl font-bold text-[#2F2F2D] mb-1">代付專區一覽</h2>
         <p class="text-sm text-[#7A7770]">請選擇您參與的代付專案，進入後可「填寫訂單／回報匯款」或「查詢進度」</p>
       </div>
-      <div id="sheetGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      <div id="sheetGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="col-span-full text-center py-8 text-sm text-[#7A7770]">載入專區中...</div>
+      </div>
     </section>
 
     <!-- ② 單一專區（客人端：可填單回報＋查詢進度） -->
@@ -64,7 +68,6 @@
         ← 返回所有代付專區
       </button>
 
-      <!-- 專區標題與切換分頁 -->
       <div class="card p-6 sm:p-8">
         <div class="text-center mb-6">
           <span id="currentSheetBadge" class="inline-block px-3 py-1 rounded-full text-xs font-medium bg-[#EDF2EE] sage-text mb-2">代付進行中</span>
@@ -118,9 +121,9 @@
           </div>
           <div>
             <label class="block text-xs text-[#7A7770] mb-1">備註 / 繳費代碼資訊</label>
-            <textarea id="cNote" rows="2" placeholder="例：Lawson 代碼已私訊、匯款日期 12/26" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"></textarea>
+            <textarea id="cNote" rows="2" placeholder="例：Lawson 代碼已私訊、匯款日期 12/29" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"></textarea>
           </div>
-          <button onclick="customerSubmitOrder()" class="w-full py-3 rounded-xl sage-bg sage-bg-hover text-white font-medium transition shadow-sm">
+          <button id="btnCustomerSubmit" onclick="customerSubmitOrder()" class="w-full py-3 rounded-xl sage-bg sage-bg-hover text-white font-medium transition shadow-sm">
             送出訂單與付款回報
           </button>
           <div id="submitSuccessBox" class="hidden p-4 rounded-xl bg-[#EDF2EE] border border-[#C6D8CC] text-sm text-[#2F4A39] space-y-1"></div>
@@ -131,12 +134,12 @@
       <div id="searchResults" class="space-y-4"></div>
     </section>
 
-    <!-- ③ 管理後台（需密碼登入） -->
+    <!-- ③ 管理後台（需透過 Supabase Auth 登入） -->
     <section id="adminView" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-xl font-bold text-[#2F2F2D]">管理後台（審核與改狀態）</h2>
-          <p class="text-xs text-[#7A7770]">客人填單後會自動出現在下方，核對匯款沒問題即可切換狀態</p>
+          <h2 class="text-xl font-bold text-[#2F2F2D]">管理後台（雲端即時同步）</h2>
+          <p id="adminEmailLabel" class="text-xs text-[#7A7770]">已登入</p>
         </div>
         <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg text-xs text-[#7A7770] border border-[#DDD8CE] bg-white hover:bg-[#FAF9F6]">
           登出並鎖定後台
@@ -162,6 +165,7 @@
           <div class="flex items-center gap-2">
             <label class="text-xs text-[#7A7770]">檢視專區：</label>
             <select id="adminSheetSelect" onchange="renderAdminTable()" class="px-3 py-1.5 rounded-lg border border-[#DDD8CE] bg-white text-sm font-medium"></select>
+            <button onclick="renderAdminTable()" class="px-2.5 py-1.5 rounded-lg border border-[#DDD8CE] bg-white text-xs text-[#7A7770] hover:bg-[#FAF9F6]">重新整理</button>
           </div>
         </div>
         <div class="overflow-x-auto">
@@ -184,25 +188,33 @@
 
   </main>
 
-  <!-- 後台密碼驗證視窗 -->
-  <div id="passwordModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  <!-- 管理員登入視窗（使用 Supabase Auth，原始碼無密碼） -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
     <div class="card w-full max-w-xs p-6 space-y-4">
       <div class="text-center">
         <div class="w-10 h-10 rounded-full bg-[#EDF2EE] sage-text flex items-center justify-center mx-auto mb-2 text-lg">🔒</div>
-        <h3 class="font-bold text-[#2F2F2D]">管理後台驗證</h3>
-        <p class="text-xs text-[#7A7770] mt-1">請輸入管理密碼以進入後台</p>
+        <h3 class="font-bold text-[#2F2F2D]">管理後台登入</h3>
+        <p class="text-xs text-[#7A7770] mt-1">請使用您的管理員 Email 與密碼登入</p>
       </div>
-      <input
-        id="adminPwdInput"
-        type="password"
-        placeholder="輸入密碼"
-        class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-center focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
-        onkeydown="if(event.key==='Enter') verifyAdminPwd()"
-      />
-      <p id="pwdError" class="hidden text-xs text-red-500 text-center">密碼錯誤，請再試一次</p>
+      <div class="space-y-2.5">
+        <input
+          id="adminEmailInput"
+          type="email"
+          placeholder="管理員 Email"
+          class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
+        />
+        <input
+          id="adminPwdInput"
+          type="password"
+          placeholder="管理員密碼"
+          class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
+          onkeydown="if(event.key==='Enter') loginAdmin()"
+        />
+      </div>
+      <p id="loginError" class="hidden text-xs text-red-500 text-center"></p>
       <div class="flex gap-2">
-        <button onclick="closePwdModal()" class="flex-1 py-2 rounded-lg border border-[#DDD8CE] text-sm text-[#7A7770]">取消</button>
-        <button onclick="verifyAdminPwd()" class="flex-1 py-2 rounded-lg sage-bg text-white text-sm font-medium">進入</button>
+        <button onclick="closeLoginModal()" class="flex-1 py-2 rounded-lg border border-[#DDD8CE] text-sm text-[#7A7770]">取消</button>
+        <button id="btnLoginSubmit" onclick="loginAdmin()" class="flex-1 py-2 rounded-lg sage-bg text-white text-sm font-medium">登入</button>
       </div>
     </div>
   </div>
@@ -212,46 +224,13 @@
   </footer>
 
   <script>
-    const ADMIN_PASSWORD = '0804';
-    const STORAGE_KEY = 'jp_pay_sheets_v3';
-    let isAdminUnlocked = false;
+    // 你的 Supabase 連線設定（僅使用公開的 Publishable key，不含任何私密金鑰）
+    const SUPABASE_URL = 'https://fixodowokuodmegjysef.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_8H3yfY95KTOteLmaV940Pw_Uj1aD4d3';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
     let activeSheetId = null;
-
-    const defaultData = {
-      sheets: [
-        {
-          id: 'bts',
-          title: 'BTS',
-          desc: 'BTS 日本官方 / 周邊 / 超商代碼代付進度查詢與回報',
-          statusLabel: '代付進行中'
-        }
-      ],
-      orders: [
-        {
-          id: 'BTS20261226001',
-          sheetId: 'bts',
-          name: '範例客人',
-          last4: '1234',
-          amount: '¥3,410',
-          status: '已收款待代付',
-          note: 'Weverse Shop 日本國內代付，確認匯款完成',
-          updatedAt: '2026-12-26 00:50'
-        }
-      ]
-    };
-
-    function loadData() {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
-        return JSON.parse(JSON.stringify(defaultData));
-      }
-      return JSON.parse(raw);
-    }
-
-    function saveData(data) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    }
+    let cachedSheets = [];
 
     function formatNow() {
       const d = new Date();
@@ -265,36 +244,47 @@
       document.getElementById('adminView').classList.add('hidden');
     }
 
-    function goHome() {
+    async function goHome() {
       hideAllViews();
       document.getElementById('homeView').classList.remove('hidden');
-      renderHomeGrid();
+      await renderHomeGrid();
     }
 
-    function renderHomeGrid() {
-      const data = loadData();
+    async function fetchSheets() {
+      const { data, error } = await sb.from('sheets').select('*').order('created_at', { ascending: true });
+      if (error) {
+        console.error(error);
+        return [];
+      }
+      cachedSheets = data || [];
+      return cachedSheets;
+    }
+
+    async function renderHomeGrid() {
       const grid = document.getElementById('sheetGrid');
-      grid.innerHTML = data.sheets.map(s => {
-        const count = data.orders.filter(o => o.sheetId === s.id).length;
-        return `
-          <div onclick="openSheetQuery('${s.id}')" class="card p-6 cursor-pointer hover:border-[#6B8E78] hover:shadow-md transition flex flex-col justify-between gap-4">
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#EDF2EE] sage-text">${s.statusLabel || '開放中'}</span>
-                <span class="text-xs text-[#9C988F]">${count} 筆訂單</span>
-              </div>
-              <h3 class="text-xl font-bold text-[#2F2F2D]">${s.title}</h3>
-              <p class="text-sm text-[#7A7770] mt-1">${s.desc || '點擊進入填單回報或查詢進度'}</p>
+      const sheets = await fetchSheets();
+
+      if (sheets.length === 0) {
+        grid.innerHTML = `<div class="col-span-full card p-8 text-center text-sm text-[#7A7770]">目前尚未建立代付專區</div>`;
+        return;
+      }
+
+      grid.innerHTML = sheets.map(s => `
+        <div onclick="openSheetQuery('${s.id}')" class="card p-6 cursor-pointer hover:border-[#6B8E78] hover:shadow-md transition flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#EDF2EE] sage-text">${s.status_label || '開放中'}</span>
             </div>
-            <div class="text-sm font-medium sage-text">進入專區 →</div>
+            <h3 class="text-xl font-bold text-[#2F2F2D]">${s.title}</h3>
+            <p class="text-sm text-[#7A7770] mt-1">${s.desc || '點擊進入填單回報或查詢進度'}</p>
           </div>
-        `;
-      }).join('');
+          <div class="text-sm font-medium sage-text">進入專區 →</div>
+        </div>
+      `).join('');
     }
 
     function openSheetQuery(sheetId) {
-      const data = loadData();
-      const sheet = data.sheets.find(s => s.id === sheetId);
+      const sheet = cachedSheets.find(s => s.id === sheetId);
       if (!sheet) return;
       activeSheetId = sheetId;
 
@@ -302,7 +292,7 @@
       document.getElementById('sheetQueryView').classList.remove('hidden');
       document.getElementById('currentSheetTitle').textContent = sheet.title;
       document.getElementById('currentSheetDesc').textContent = sheet.desc || '填寫匯款資訊後將自動為您建立訂單，確認入帳後即會更新狀態';
-      document.getElementById('currentSheetBadge').textContent = sheet.statusLabel || '開放中';
+      document.getElementById('currentSheetBadge').textContent = sheet.status_label || '開放中';
       document.getElementById('searchInput').value = '';
       document.getElementById('searchResults').innerHTML = '';
       document.getElementById('submitSuccessBox').classList.add('hidden');
@@ -326,7 +316,7 @@
       }
     }
 
-    function customerSubmitOrder() {
+    async function customerSubmitOrder() {
       const name = document.getElementById('cName').value.trim();
       const last4 = document.getElementById('cLast4').value.trim();
       const amount = document.getElementById('cAmount').value.trim();
@@ -337,25 +327,35 @@
         return;
       }
 
-      const data = loadData();
-      const sheet = data.sheets.find(s => s.id === activeSheetId);
+      const btn = document.getElementById('btnCustomerSubmit');
+      btn.disabled = true;
+      btn.textContent = '送出中...';
+
+      const sheet = cachedSheets.find(s => s.id === activeSheetId);
       const prefix = (sheet?.title || 'JP').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'JP';
       const rand = String(Math.floor(Math.random() * 900) + 100);
       const d = new Date();
       const pad = n => String(n).padStart(2, '0');
       const id = `${prefix}${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}${rand}`;
 
-      data.orders.unshift({
+      const { error } = await sb.from('orders').insert([{
         id,
-        sheetId: activeSheetId,
+        sheet_id: activeSheetId,
         name,
         last4,
         amount,
         status: '待確認匯款',
         note,
-        updatedAt: formatNow()
-      });
-      saveData(data);
+        updated_at: formatNow()
+      }]);
+
+      btn.disabled = false;
+      btn.textContent = '送出訂單與付款回報';
+
+      if (error) {
+        alert('送出失敗，請稍後再試：' + error.message);
+        return;
+      }
 
       document.getElementById('cName').value = '';
       document.getElementById('cLast4').value = '';
@@ -371,134 +371,26 @@
       `;
     }
 
-    function openAdminGate() {
-      if (isAdminUnlocked) {
-        showAdminView();
-        return;
-      }
-      document.getElementById('adminPwdInput').value = '';
-      document.getElementById('pwdError').classList.add('hidden');
-      document.getElementById('passwordModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('adminPwdInput').focus(), 50);
-    }
-
-    function closePwdModal() {
-      document.getElementById('passwordModal').classList.add('hidden');
-    }
-
-    function verifyAdminPwd() {
-      if (document.getElementById('adminPwdInput').value === ADMIN_PASSWORD) {
-        isAdminUnlocked = true;
-        closePwdModal();
-        showAdminView();
-      } else {
-        document.getElementById('pwdError').classList.remove('hidden');
-      }
-    }
-
-    function logoutAdmin() {
-      isAdminUnlocked = false;
-      goHome();
-    }
-
-    function showAdminView() {
-      hideAllViews();
-      document.getElementById('adminView').classList.remove('hidden');
-      renderAdminSheetSelect();
-      renderAdminTable();
-    }
-
-    function renderAdminSheetSelect() {
-      const data = loadData();
-      const sel = document.getElementById('adminSheetSelect');
-      const prev = sel.value;
-      sel.innerHTML = data.sheets.map(s => `<option value="${s.id}">${s.title}</option>`).join('');
-      if (data.sheets.some(s => s.id === prev)) sel.value = prev;
-    }
-
-    function addSheet() {
-      const title = document.getElementById('newSheetTitle').value.trim();
-      const desc = document.getElementById('newSheetDesc').value.trim();
-      if (!title) {
-        alert('請輸入專區名稱！');
-        return;
-      }
-      const data = loadData();
-      const id = 'sheet_' + Date.now();
-      data.sheets.push({ id, title, desc, statusLabel: '開放中' });
-      saveData(data);
-
-      document.getElementById('newSheetTitle').value = '';
-      document.getElementById('newSheetDesc').value = '';
-      renderAdminSheetSelect();
-      document.getElementById('adminSheetSelect').value = id;
-      renderAdminTable();
-    }
-
-    function updateStatus(orderId, newStatus) {
-      const data = loadData();
-      const target = data.orders.find(o => o.id === orderId);
-      if (target) {
-        target.status = newStatus;
-        target.updatedAt = formatNow();
-        saveData(data);
-      }
-    }
-
-    function deleteOrder(orderId) {
-      if (!confirm('確定要刪除這筆訂單嗎？')) return;
-      const data = loadData();
-      data.orders = data.orders.filter(o => o.id !== orderId);
-      saveData(data);
-      renderAdminTable();
-    }
-
-    function renderAdminTable() {
-      const data = loadData();
-      const sheetId = document.getElementById('adminSheetSelect').value;
-      const list = data.orders.filter(o => o.sheetId === sheetId);
-      const tbody = document.getElementById('adminTableBody');
-
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">此專區目前還沒有客人填單</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map(o => `
-        <tr class="hover:bg-[#FAF9F6]">
-          <td class="py-3 pr-3 font-mono text-xs font-medium">${o.id}</td>
-          <td class="py-3 px-3">${o.name} <span class="text-[#7A7770] text-xs">(${o.last4 || '-'})</span></td>
-          <td class="py-3 px-3">${o.amount}</td>
-          <td class="py-3 px-3">
-            <select onchange="updateStatus('${o.id}', this.value)" class="px-2 py-1 rounded-lg border border-[#DDD8CE] bg-white text-xs">
-              <option value="待確認匯款" ${o.status==='待確認匯款'?'selected':''}>待確認匯款</option>
-              <option value="已收款待代付" ${o.status==='已收款待代付'?'selected':''}>已收款待代付</option>
-              <option value="日本已代付完成" ${o.status==='日本已代付完成'?'selected':''}>日本已代付完成</option>
-            </select>
-          </td>
-          <td class="py-3 px-3 text-xs text-[#6B675F]">${o.note || '-'}</td>
-          <td class="py-3 pl-3 text-right">
-            <button onclick="deleteOrder('${o.id}')" class="text-xs text-red-500 hover:underline">刪除</button>
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    function searchOrders() {
+    async function searchOrders() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const container = document.getElementById('searchResults');
       if (!q) {
-        container.innerHTML = `<div class="text-center text-sm text-[#7A7770] py-4">請輸入單號、暱稱或末四碼查詢（可輸入「範例」測試）</div>`;
+        container.innerHTML = `<div class="text-center text-sm text-[#7A7770] py-4">請輸入單號、暱稱或末四碼查詢</div>`;
         return;
       }
 
-      const data = loadData();
-      const matches = data.orders.filter(o =>
-        o.sheetId === activeSheetId && (
-          o.id.toLowerCase().includes(q) ||
-          o.name.toLowerCase().includes(q) ||
-          (o.last4 && o.last4.toLowerCase().includes(q))
-        )
+      container.innerHTML = `<div class="text-center text-sm text-[#7A7770] py-4">查詢中...</div>`;
+
+      const { data, error } = await sb.from('orders').select('*').eq('sheet_id', activeSheetId);
+      if (error) {
+        container.innerHTML = `<div class="card p-6 text-center text-sm text-red-500">查詢失敗：${error.message}</div>`;
+        return;
+      }
+
+      const matches = (data || []).filter(o =>
+        o.id.toLowerCase().includes(q) ||
+        o.name.toLowerCase().includes(q) ||
+        (o.last4 && o.last4.toLowerCase().includes(q))
       );
 
       if (matches.length === 0) {
@@ -533,13 +425,170 @@
               <div><span class="text-[#7A7770]">客人：</span>${o.name} (${o.last4 || '-'})</div>
               <div><span class="text-[#7A7770]">金額：</span>${o.amount}</div>
               <div class="sm:col-span-2"><span class="text-[#7A7770]">備註：</span>${o.note || '無'}</div>
-              <div class="sm:col-span-2 text-xs text-[#9C988F]">最後更新：${o.updatedAt}</div>
+              <div class="sm:col-span-2 text-xs text-[#9C988F]">最後更新：${o.updated_at || '-'}</div>
             </div>
           </div>
         `;
       }).join('');
     }
 
+    async function openAdminGate() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        await showAdminView(session.user);
+        return;
+      }
+      document.getElementById('loginError').classList.add('hidden');
+      document.getElementById('adminPwdInput').value = '';
+      document.getElementById('loginModal').classList.remove('hidden');
+    }
+
+    function closeLoginModal() {
+      document.getElementById('loginModal').classList.add('hidden');
+    }
+
+    async function loginAdmin() {
+      const email = document.getElementById('adminEmailInput').value.trim();
+      const password = document.getElementById('adminPwdInput').value;
+      const errEl = document.getElementById('loginError');
+      const btn = document.getElementById('btnLoginSubmit');
+
+      if (!email || !password) {
+        errEl.textContent = '請輸入 Email 和密碼';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '驗證中...';
+      errEl.classList.add('hidden');
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = '登入';
+
+      if (error) {
+        errEl.textContent = '帳號或密碼錯誤，請再試一次';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      closeLoginModal();
+      await showAdminView(data.user);
+    }
+
+    async function logoutAdmin() {
+      await sb.auth.signOut();
+      goHome();
+    }
+
+    async function showAdminView(user) {
+      hideAllViews();
+      document.getElementById('adminView').classList.remove('hidden');
+      document.getElementById('adminEmailLabel').textContent = `目前登入管理員：${user.email}`;
+      await renderAdminSheetSelect();
+      await renderAdminTable();
+    }
+
+    async function renderAdminSheetSelect() {
+      const sheets = await fetchSheets();
+      const sel = document.getElementById('adminSheetSelect');
+      const prev = sel.value;
+      sel.innerHTML = sheets.map(s => `<option value="${s.id}">${s.title}</option>`).join('');
+      if (sheets.some(s => s.id === prev)) sel.value = prev;
+    }
+
+    async function addSheet() {
+      const title = document.getElementById('newSheetTitle').value.trim();
+      const desc = document.getElementById('newSheetDesc').value.trim();
+      if (!title) {
+        alert('請輸入專區名稱！');
+        return;
+      }
+
+      const id = 'sheet_' + Date.now();
+      const { error } = await sb.from('sheets').insert([{
+        id,
+        title,
+        desc,
+        status_label: '開放中'
+      }]);
+
+      if (error) {
+        alert('新增專區失敗：' + error.message);
+        return;
+      }
+
+      document.getElementById('newSheetTitle').value = '';
+      document.getElementById('newSheetDesc').value = '';
+      await renderAdminSheetSelect();
+      document.getElementById('adminSheetSelect').value = id;
+      await renderAdminTable();
+    }
+
+    async function updateStatus(orderId, newStatus) {
+      const { error } = await sb.from('orders')
+        .update({ status: newStatus, updated_at: formatNow() })
+        .eq('id', orderId);
+
+      if (error) {
+        alert('更新狀態失敗：' + error.message);
+      }
+    }
+
+    async function deleteOrder(orderId) {
+      if (!confirm('確定要刪除這筆訂單嗎？')) return;
+      const { error } = await sb.from('orders').delete().eq('id', orderId);
+      if (error) {
+        alert('刪除失敗：' + error.message);
+        return;
+      }
+      await renderAdminTable();
+    }
+
+    async function renderAdminTable() {
+      const sheetId = document.getElementById('adminSheetSelect').value;
+      const tbody = document.getElementById('adminTableBody');
+      if (!sheetId) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">請先建立專區</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">載入中...</td></tr>`;
+      const { data, error } = await sb.from('orders').select('*').eq('sheet_id', sheetId).order('updated_at', { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-red-500">載入失敗：${error.message}</td></tr>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">此專區目前還沒有客人填單</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(o => `
+        <tr class="hover:bg-[#FAF9F6]">
+          <td class="py-3 pr-3 font-mono text-xs font-medium">${o.id}</td>
+          <td class="py-3 px-3">${o.name} <span class="text-[#7A7770] text-xs">(${o.last4 || '-'})</span></td>
+          <td class="py-3 px-3">${o.amount}</td>
+          <td class="py-3 px-3">
+            <select onchange="updateStatus('${o.id}', this.value)" class="px-2 py-1 rounded-lg border border-[#DDD8CE] bg-white text-xs">
+              <option value="待確認匯款" ${o.status==='待確認匯款'?'selected':''}>待確認匯款</option>
+              <option value="已收款待代付" ${o.status==='已收款待代付'?'selected':''}>已收款待代付</option>
+              <option value="日本已代付完成" ${o.status==='日本已代付完成'?'selected':''}>日本已代付完成</option>
+            </select>
+          </td>
+          <td class="py-3 px-3 text-xs text-[#6B675F]">${o.note || '-'}</td>
+          <td class="py-3 pl-3 text-right">
+            <button onclick="deleteOrder('${o.id}')" class="text-xs text-red-500 hover:underline">刪除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // 預設載入主頁
     goHome();
   </script>
 </body>
