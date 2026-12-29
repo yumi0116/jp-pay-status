@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>冬冬日本代付｜填單與進度查詢</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 載入 Supabase 官方 SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -27,7 +26,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- 頂部導覽列 -->
+  <!-- 頂部導覽列（已隱藏後台按鈕，需使用 ?admin=1 進入） -->
   <header class="bg-white border-b border-[#EAE6DD] sticky top-0 z-20">
     <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
       <button onclick="goHome()" class="flex items-center gap-2.5 text-left group">
@@ -38,14 +37,9 @@
         </div>
       </button>
 
-      <div class="flex items-center gap-2">
-        <button onclick="goHome()" class="px-3 py-1.5 rounded-lg text-sm font-medium text-[#52735E] bg-[#EDF2EE] transition">
-          主頁專區
-        </button>
-        <button onclick="openAdminGate()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[#7A7770] border border-[#EAE6DD] hover:bg-[#FAF9F6] transition flex items-center gap-1">
-          🔒 後台
-        </button>
-      </div>
+      <button onclick="goHome()" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-[#52735E] bg-[#EDF2EE] hover:opacity-90 transition">
+        主頁專區
+      </button>
     </div>
   </header>
 
@@ -62,7 +56,7 @@
       </div>
     </section>
 
-    <!-- ② 單一專區（客人端：可填單回報＋查詢進度） -->
+    <!-- ② 單一專區（客人端：查詢進度 ＋ 填單回報） -->
     <section id="sheetQueryView" class="hidden space-y-6">
       <button onclick="goHome()" class="text-sm text-[#7A7770] hover:text-[#2F2F2D] flex items-center gap-1">
         ← 返回所有代付專區
@@ -72,7 +66,7 @@
         <div class="text-center mb-6">
           <span id="currentSheetBadge" class="inline-block px-3 py-1 rounded-full text-xs font-medium bg-[#EDF2EE] sage-text mb-2">代付進行中</span>
           <h2 id="currentSheetTitle" class="text-2xl font-bold mb-1">BTS</h2>
-          <p id="currentSheetDesc" class="text-sm text-[#7A7770]">填寫匯款資訊後將自動為您建立訂單，確認入帳後即會更新狀態</p>
+          <p id="currentSheetDesc" class="text-sm text-[#7A7770]">每一組「電話＋編號」請分開填寫一筆，確認入帳後即會更新狀態</p>
         </div>
 
         <div class="flex bg-[#F1EFEA] p-1 rounded-xl max-w-sm mx-auto text-sm font-medium mb-6">
@@ -90,7 +84,7 @@
             <input
               id="searchInput"
               type="text"
-              placeholder="輸入單號、暱稱或末四碼查詢"
+              placeholder="輸入單號、暱稱、電話、編號或末四碼"
               class="flex-1 px-4 py-3 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
               onkeydown="if(event.key==='Enter') searchOrders()"
             />
@@ -111,20 +105,41 @@
               <input id="cName" type="text" placeholder="例：小明 / IG帳號" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
             </div>
             <div>
-              <label class="block text-xs text-[#7A7770] mb-1">匯款帳號 / 手機末四碼 <span class="text-red-500">*</span></label>
+              <label class="block text-xs text-[#7A7770] mb-1">匯款帳號 / 末四碼 <span class="text-red-500">*</span></label>
               <input id="cLast4" type="text" maxlength="4" placeholder="例：5678" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
             </div>
           </div>
+
           <div>
-            <label class="block text-xs text-[#7A7770] mb-1">代付金額（日幣或台幣皆可） <span class="text-red-500">*</span></label>
-            <input id="cAmount" type="text" placeholder="例：¥3,410 / 已匯 NT$750" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+            <label class="block text-xs text-[#7A7770] mb-1">選擇席次與票價（含稅） <span class="text-red-500">*</span></label>
+            <select id="cAmount" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]">
+              <option value="">請選擇票價席次（另計プレイガイド手續費）</option>
+              <option value="VVIP席 ¥65,000">VVIP席 ¥65,000（含稅）</option>
+              <option value="VIP席 ¥45,000">VIP席 ¥45,000（含稅）</option>
+              <option value="SS席 ¥35,000">SS席 ¥35,000（含稅）</option>
+              <option value="S席 ¥25,000">S席 ¥25,000（含稅）</option>
+              <option value="A席(東京公演のみ) ¥20,000">A席（東京公演のみ）¥20,000（含稅）</option>
+            </select>
           </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-[#7A7770] mb-1">報名電話號碼 <span class="text-red-500">*</span></label>
+              <input id="cPhone" type="tel" placeholder="例：09012345678" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+            </div>
+            <div>
+              <label class="block text-xs text-[#7A7770] mb-1">預約編號 / 注文番号 <span class="text-red-500">*</span></label>
+              <input id="cBookingCode" type="text" placeholder="請輸入此筆繳費編號" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+            </div>
+          </div>
+
           <div>
-            <label class="block text-xs text-[#7A7770] mb-1">備註 / 繳費代碼資訊</label>
-            <textarea id="cNote" rows="2" placeholder="例：Lawson 代碼已私訊、匯款日期 12/29" class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"></textarea>
+            <label class="block text-xs text-[#7A7770] mb-1">備註（選填）</label>
+            <textarea id="cNote" rows="2" placeholder="例：場次 4/10 東京、已匯台幣 NT$..." class="w-full px-3 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"></textarea>
           </div>
+
           <button id="btnCustomerSubmit" onclick="customerSubmitOrder()" class="w-full py-3 rounded-xl sage-bg sage-bg-hover text-white font-medium transition shadow-sm">
-            送出訂單與付款回報
+            送出此筆電話＋編號
           </button>
           <div id="submitSuccessBox" class="hidden p-4 rounded-xl bg-[#EDF2EE] border border-[#C6D8CC] text-sm text-[#2F4A39] space-y-1"></div>
         </div>
@@ -134,7 +149,7 @@
       <div id="searchResults" class="space-y-4"></div>
     </section>
 
-    <!-- ③ 管理後台（需透過 Supabase Auth 登入） -->
+    <!-- ③ 管理後台（僅透過 ?admin=1 網址進入，需 Supabase Auth 登入） -->
     <section id="adminView" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -142,13 +157,13 @@
           <p id="adminEmailLabel" class="text-xs text-[#7A7770]">已登入</p>
         </div>
         <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg text-xs text-[#7A7770] border border-[#DDD8CE] bg-white hover:bg-[#FAF9F6]">
-          登出並鎖定後台
+          登出並回到主頁
         </button>
       </div>
 
-      <!-- 新增專區 / Sheet -->
+      <!-- 1. 新增 / 刪除專區 -->
       <div class="card p-6 space-y-4">
-        <h3 class="text-base font-bold">1. 新增代付專區（Sheet）</h3>
+        <h3 class="text-base font-bold">1. 管理代付專區（Sheet）</h3>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <input id="newSheetTitle" type="text" placeholder="專區名稱（例：SVT 代付）" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
           <input id="newSheetDesc" type="text" placeholder="簡短說明（例：官方周邊/超商代付）" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
@@ -158,23 +173,58 @@
         </div>
       </div>
 
-      <!-- 訂單審核列表 -->
+      <!-- 2. 後台手動新增訂單（新增的功能） -->
+      <div class="card p-6 space-y-4">
+        <h3 class="text-base font-bold">2. 手動新增代付訂單</h3>
+        <p class="text-xs text-[#7A7770]">會直接新增到下方「檢視專區」所選的專案中，單號會自動產生。</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="aName" type="text" placeholder="客人暱稱 *" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          <input id="aLast4" type="text" maxlength="4" placeholder="末四碼（選填）" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          <select id="aAmount" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]">
+            <option value="VVIP席 ¥65,000">VVIP席 ¥65,000（含稅）</option>
+            <option value="VIP席 ¥45,000">VIP席 ¥45,000（含稅）</option>
+            <option value="SS席 ¥35,000">SS席 ¥35,000（含稅）</option>
+            <option value="S席 ¥25,000">S席 ¥25,000（含稅）</option>
+            <option value="A席(東京公演のみ) ¥20,000">A席（東京公演のみ）¥20,000（含稅）</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="aPhone" type="tel" placeholder="電話號碼 *" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          <input id="aBookingCode" type="text" placeholder="預約編號 / 注文番号 *" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          <select id="aStatus" class="px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]">
+            <option value="待確認匯款">狀態：待確認匯款</option>
+            <option value="已收款待代付">狀態：已收款待代付</option>
+            <option value="日本已代付完成">狀態：日本已代付完成</option>
+          </select>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="aNote" type="text" placeholder="備註（例：4/10 東京場、LINE 確認）" class="flex-1 px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+          <button id="btnAdminAddOrder" onclick="adminAddOrder()" class="px-6 py-2 rounded-lg sage-bg sage-bg-hover text-white text-sm font-medium transition whitespace-nowrap">
+            ＋ 手動新增一筆
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. 訂單審核列表 -->
       <div class="card p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 class="text-base font-bold">2. 訂單列表與狀態切換</h3>
-          <div class="flex items-center gap-2">
+          <h3 class="text-base font-bold">3. 訂單列表與狀態切換</h3>
+          <div class="flex flex-wrap items-center gap-2">
             <label class="text-xs text-[#7A7770]">檢視專區：</label>
             <select id="adminSheetSelect" onchange="renderAdminTable()" class="px-3 py-1.5 rounded-lg border border-[#DDD8CE] bg-white text-sm font-medium"></select>
             <button onclick="renderAdminTable()" class="px-2.5 py-1.5 rounded-lg border border-[#DDD8CE] bg-white text-xs text-[#7A7770] hover:bg-[#FAF9F6]">重新整理</button>
+            <button onclick="deleteCurrentSheet()" class="px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs text-red-600 hover:bg-red-100">刪除此專區</button>
           </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left border-collapse">
             <thead>
-              <tr class="border-b border-[#EAE6DD] text-[#7A7770]">
+              <tr class="border-b border-[#EAE6DD] text-[#7A7770] whitespace-nowrap">
                 <th class="py-2 pr-3">單號</th>
                 <th class="py-2 px-3">暱稱 (末四碼)</th>
-                <th class="py-2 px-3">金額</th>
+                <th class="py-2 px-3">席次 / 票價</th>
+                <th class="py-2 px-3">電話</th>
+                <th class="py-2 px-3">編號</th>
                 <th class="py-2 px-3">狀態切換</th>
                 <th class="py-2 px-3">備註</th>
                 <th class="py-2 pl-3 text-right">操作</th>
@@ -197,19 +247,8 @@
         <p class="text-xs text-[#7A7770] mt-1">請使用您的管理員 Email 與密碼登入</p>
       </div>
       <div class="space-y-2.5">
-        <input
-          id="adminEmailInput"
-          type="email"
-          placeholder="管理員 Email"
-          class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
-        />
-        <input
-          id="adminPwdInput"
-          type="password"
-          placeholder="管理員密碼"
-          class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]"
-          onkeydown="if(event.key==='Enter') loginAdmin()"
-        />
+        <input id="adminEmailInput" type="email" placeholder="管理員 Email" class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" />
+        <input id="adminPwdInput" type="password" placeholder="管理員密碼" class="w-full px-3 py-2 rounded-lg border border-[#DDD8CE] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8E78]" onkeydown="if(event.key==='Enter') loginAdmin()" />
       </div>
       <p id="loginError" class="hidden text-xs text-red-500 text-center"></p>
       <div class="flex gap-2">
@@ -224,7 +263,6 @@
   </footer>
 
   <script>
-    // 你的 Supabase 連線設定（僅使用公開的 Publishable key，不含任何私密金鑰）
     const SUPABASE_URL = 'https://fixodowokuodmegjysef.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_8H3yfY95KTOteLmaV940Pw_Uj1aD4d3';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -236,6 +274,15 @@
       const d = new Date();
       const pad = n => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function generateOrderId(sheetId) {
+      const sheet = cachedSheets.find(s => s.id === sheetId);
+      const prefix = (sheet?.title || 'JP').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'JP';
+      const rand = String(Math.floor(Math.random() * 900) + 100);
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${prefix}${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}${rand}`;
     }
 
     function hideAllViews() {
@@ -291,7 +338,7 @@
       hideAllViews();
       document.getElementById('sheetQueryView').classList.remove('hidden');
       document.getElementById('currentSheetTitle').textContent = sheet.title;
-      document.getElementById('currentSheetDesc').textContent = sheet.desc || '填寫匯款資訊後將自動為您建立訂單，確認入帳後即會更新狀態';
+      document.getElementById('currentSheetDesc').textContent = sheet.desc || '每一組「電話＋編號」請分開填寫一筆，確認入帳後即會更新狀態';
       document.getElementById('currentSheetBadge').textContent = sheet.status_label || '開放中';
       document.getElementById('searchInput').value = '';
       document.getElementById('searchResults').innerHTML = '';
@@ -319,11 +366,13 @@
     async function customerSubmitOrder() {
       const name = document.getElementById('cName').value.trim();
       const last4 = document.getElementById('cLast4').value.trim();
-      const amount = document.getElementById('cAmount').value.trim();
+      const amount = document.getElementById('cAmount').value;
+      const phone = document.getElementById('cPhone').value.trim();
+      const bookingCode = document.getElementById('cBookingCode').value.trim();
       const note = document.getElementById('cNote').value.trim();
 
-      if (!name || !last4 || !amount) {
-        alert('請填寫「暱稱」、「末四碼」與「金額」喔！');
+      if (!name || !last4 || !amount || !phone || !bookingCode) {
+        alert('請填寫完整必填欄位（暱稱、末四碼、席次票價、電話號碼、編號）喔！');
         return;
       }
 
@@ -331,12 +380,7 @@
       btn.disabled = true;
       btn.textContent = '送出中...';
 
-      const sheet = cachedSheets.find(s => s.id === activeSheetId);
-      const prefix = (sheet?.title || 'JP').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'JP';
-      const rand = String(Math.floor(Math.random() * 900) + 100);
-      const d = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      const id = `${prefix}${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}${rand}`;
+      const id = generateOrderId(activeSheetId);
 
       const { error } = await sb.from('orders').insert([{
         id,
@@ -344,30 +388,32 @@
         name,
         last4,
         amount,
+        phone,
+        booking_code: bookingCode,
         status: '待確認匯款',
         note,
         updated_at: formatNow()
       }]);
 
       btn.disabled = false;
-      btn.textContent = '送出訂單與付款回報';
+      btn.textContent = '送出此筆電話＋編號';
 
       if (error) {
-        alert('送出失敗，請稍後再試：' + error.message);
+        alert('送出失敗：' + error.message);
         return;
       }
 
-      document.getElementById('cName').value = '';
-      document.getElementById('cLast4').value = '';
-      document.getElementById('cAmount').value = '';
+      document.getElementById('cPhone').value = '';
+      document.getElementById('cBookingCode').value = '';
       document.getElementById('cNote').value = '';
 
       const box = document.getElementById('submitSuccessBox');
       box.classList.remove('hidden');
       box.innerHTML = `
-        <div class="font-bold">✅ 已收到您的訂單與匯款回報！</div>
-        <div>您的專屬單號：<span class="font-mono font-bold select-all">${id}</span>（請截圖或複製保存）</div>
-        <div class="text-xs text-[#52735E]">目前狀態為「待確認匯款」，確認入帳後會為您更新進度。</div>
+        <div class="font-bold">✅ 已收到此筆訂單！</div>
+        <div>專屬單號：<span class="font-mono font-bold select-all">${id}</span>（請截圖或複製保存）</div>
+        <div>席次票價：${amount}｜電話：${phone}｜編號：${bookingCode}</div>
+        <div class="text-xs text-[#52735E]">暱稱、末四碼與票價已為您保留，若還有下一筆「電話＋編號」可直接繼續送出。</div>
       `;
     }
 
@@ -375,7 +421,7 @@
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const container = document.getElementById('searchResults');
       if (!q) {
-        container.innerHTML = `<div class="text-center text-sm text-[#7A7770] py-4">請輸入單號、暱稱或末四碼查詢</div>`;
+        container.innerHTML = `<div class="text-center text-sm text-[#7A7770] py-4">請輸入單號、暱稱、電話、編號或末四碼查詢</div>`;
         return;
       }
 
@@ -390,11 +436,13 @@
       const matches = (data || []).filter(o =>
         o.id.toLowerCase().includes(q) ||
         o.name.toLowerCase().includes(q) ||
-        (o.last4 && o.last4.toLowerCase().includes(q))
+        (o.last4 && o.last4.toLowerCase().includes(q)) ||
+        (o.phone && o.phone.toLowerCase().includes(q)) ||
+        (o.booking_code && o.booking_code.toLowerCase().includes(q))
       );
 
       if (matches.length === 0) {
-        container.innerHTML = `<div class="card p-6 text-center text-sm text-[#7A7770]">找不到符合「${q}」的訂單，請確認單號或末四碼是否正確。</div>`;
+        container.innerHTML = `<div class="card p-6 text-center text-sm text-[#7A7770]">找不到符合「${q}」的訂單，請確認資料是否正確。</div>`;
         return;
       }
 
@@ -423,7 +471,9 @@
             <div class="flex items-start gap-1 py-2">${barHtml}</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-[#FAF9F6] p-4 rounded-xl">
               <div><span class="text-[#7A7770]">客人：</span>${o.name} (${o.last4 || '-'})</div>
-              <div><span class="text-[#7A7770]">金額：</span>${o.amount}</div>
+              <div><span class="text-[#7A7770]">席次票價：</span>${o.amount}</div>
+              <div><span class="text-[#7A7770]">電話：</span>${o.phone || '-'}</div>
+              <div><span class="text-[#7A7770]">編號：</span>${o.booking_code || '-'}</div>
               <div class="sm:col-span-2"><span class="text-[#7A7770]">備註：</span>${o.note || '無'}</div>
               <div class="sm:col-span-2 text-xs text-[#9C988F]">最後更新：${o.updated_at || '-'}</div>
             </div>
@@ -508,12 +558,7 @@
       }
 
       const id = 'sheet_' + Date.now();
-      const { error } = await sb.from('sheets').insert([{
-        id,
-        title,
-        desc,
-        status_label: '開放中'
-      }]);
+      const { error } = await sb.from('sheets').insert([{ id, title, desc, status_label: '開放中' }]);
 
       if (error) {
         alert('新增專區失敗：' + error.message);
@@ -527,14 +572,80 @@
       await renderAdminTable();
     }
 
+    async function adminAddOrder() {
+      const sheetId = document.getElementById('adminSheetSelect').value;
+      if (!sheetId) {
+        alert('請先建立或選擇一個專區！');
+        return;
+      }
+
+      const name = document.getElementById('aName').value.trim();
+      const last4 = document.getElementById('aLast4').value.trim();
+      const amount = document.getElementById('aAmount').value;
+      const phone = document.getElementById('aPhone').value.trim();
+      const bookingCode = document.getElementById('aBookingCode').value.trim();
+      const status = document.getElementById('aStatus').value;
+      const note = document.getElementById('aNote').value.trim();
+
+      if (!name || !phone || !bookingCode) {
+        alert('請填寫「客人暱稱」、「電話號碼」與「預約編號」喔！');
+        return;
+      }
+
+      const btn = document.getElementById('btnAdminAddOrder');
+      btn.disabled = true;
+      btn.textContent = '新增中...';
+
+      const id = generateOrderId(sheetId);
+      const { error } = await sb.from('orders').insert([{
+        id,
+        sheet_id: sheetId,
+        name,
+        last4,
+        amount,
+        phone,
+        booking_code: bookingCode,
+        status,
+        note,
+        updated_at: formatNow()
+      }]);
+
+      btn.disabled = false;
+      btn.textContent = '＋ 手動新增一筆';
+
+      if (error) {
+        alert('新增訂單失敗：' + error.message);
+        return;
+      }
+
+      // 清空電話、編號、備註，保留暱稱與票價方便你連續登記同一位客人的多筆資料
+      document.getElementById('aPhone').value = '';
+      document.getElementById('aBookingCode').value = '';
+      document.getElementById('aNote').value = '';
+      await renderAdminTable();
+    }
+
+    async function deleteCurrentSheet() {
+      const sheetId = document.getElementById('adminSheetSelect').value;
+      if (!sheetId) return;
+      const sheet = cachedSheets.find(s => s.id === sheetId);
+      if (!confirm(`確定要刪除專區「${sheet?.title || sheetId}」及其底下的所有訂單嗎？`)) return;
+
+      const { error } = await sb.from('sheets').delete().eq('id', sheetId);
+      if (error) {
+        alert('刪除專區失敗：' + error.message);
+        return;
+      }
+      await renderAdminSheetSelect();
+      await renderAdminTable();
+    }
+
     async function updateStatus(orderId, newStatus) {
       const { error } = await sb.from('orders')
         .update({ status: newStatus, updated_at: formatNow() })
         .eq('id', orderId);
 
-      if (error) {
-        alert('更新狀態失敗：' + error.message);
-      }
+      if (error) alert('更新狀態失敗：' + error.message);
     }
 
     async function deleteOrder(orderId) {
@@ -551,29 +662,31 @@
       const sheetId = document.getElementById('adminSheetSelect').value;
       const tbody = document.getElementById('adminTableBody');
       if (!sheetId) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">請先建立專區</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-[#9C988F]">請先建立專區</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">載入中...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-[#9C988F]">載入中...</td></tr>`;
       const { data, error } = await sb.from('orders').select('*').eq('sheet_id', sheetId).order('updated_at', { ascending: false });
 
       if (error) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-red-500">載入失敗：${error.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-red-500">載入失敗：${error.message}</td></tr>`;
         return;
       }
 
       if (!data || data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-[#9C988F]">此專區目前還沒有客人填單</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-[#9C988F]">此專區目前還沒有客人填單</td></tr>`;
         return;
       }
 
       tbody.innerHTML = data.map(o => `
         <tr class="hover:bg-[#FAF9F6]">
-          <td class="py-3 pr-3 font-mono text-xs font-medium">${o.id}</td>
-          <td class="py-3 px-3">${o.name} <span class="text-[#7A7770] text-xs">(${o.last4 || '-'})</span></td>
-          <td class="py-3 px-3">${o.amount}</td>
-          <td class="py-3 px-3">
+          <td class="py-3 pr-3 font-mono text-xs font-medium whitespace-nowrap">${o.id}</td>
+          <td class="py-3 px-3 whitespace-nowrap">${o.name} <span class="text-[#7A7770] text-xs">(${o.last4 || '-'})</span></td>
+          <td class="py-3 px-3 whitespace-nowrap text-xs">${o.amount}</td>
+          <td class="py-3 px-3 whitespace-nowrap font-mono text-xs">${o.phone || '-'}</td>
+          <td class="py-3 px-3 whitespace-nowrap font-mono text-xs">${o.booking_code || '-'}</td>
+          <td class="py-3 px-3 whitespace-nowrap">
             <select onchange="updateStatus('${o.id}', this.value)" class="px-2 py-1 rounded-lg border border-[#DDD8CE] bg-white text-xs">
               <option value="待確認匯款" ${o.status==='待確認匯款'?'selected':''}>待確認匯款</option>
               <option value="已收款待代付" ${o.status==='已收款待代付'?'selected':''}>已收款待代付</option>
@@ -581,15 +694,17 @@
             </select>
           </td>
           <td class="py-3 px-3 text-xs text-[#6B675F]">${o.note || '-'}</td>
-          <td class="py-3 pl-3 text-right">
+          <td class="py-3 pl-3 text-right whitespace-nowrap">
             <button onclick="deleteOrder('${o.id}')" class="text-xs text-red-500 hover:underline">刪除</button>
           </td>
         </tr>
       `).join('');
     }
 
-    // 預設載入主頁
     goHome();
+    if (new URLSearchParams(window.location.search).has('admin')) {
+      openAdminGate();
+    }
   </script>
 </body>
 </html>
